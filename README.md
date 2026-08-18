@@ -26,7 +26,7 @@ flowchart TD
     end
 
     subgraph Data_Warehouse ["Data Warehouse (Microsoft SQL Server)"]
-        B1["Schema app (Star Schema)"]
+        B1["F1_DW (Star Schema)"]
         B2["Dimensões: circuitos, pilotos, equipes, corridas, status"]
         B3["Tabela Fato: resultados (35.000+ linhas)"]
     end
@@ -52,20 +52,20 @@ flowchart TD
 
 ## 🗄️ 2. Arquitetura do Data Warehouse (T-SQL)
 
-O banco de dados foi modelado em **Microsoft SQL Server** no schema `app`, garantindo alta velocidade para consultas analíticas (OLAP).
+O banco de dados foi modelado em **Microsoft SQL Server**, garantindo alta velocidade para consultas analíticas (OLAP).
 
 ### Modelo de Dados (Esquema Estrela / Star Schema):
-* **Fato:** `app.resultados` (desempenho de cada carro em cada GP)
+* **Fato:** `resultados` (desempenho de cada carro em cada GP)
 * **Dimensões:**
-  * `app.circuitos` (informações geográficas e dados das pistas)
-  * `app.pilotos` (nacionalidade, código, data de nascimento, número)
-  * `app.equipes` (construtores históricos e atuais)
-  * `app.corridas` (temporadas, rodadas, datas e horários)
-  * `app.status` (motivos de abandono, posições de chegada)
+  * `circuitos` (informações geográficas e dados das pistas)
+  * `pilotos` (nacionalidade, código, data de nascimento, número)
+  * `equipes` (construtores históricos e atuais)
+  * `corridas` (temporadas, rodadas, datas e horários)
+  * `status` (motivos de abandono, posições de chegada)
 
 ```sql
 -- Exemplo de T-SQL DDL: Tabela Fato Resultados no SQL Server
-CREATE TABLE app.resultados (
+CREATE TABLE resultados (
     res_id INT IDENTITY(1,1) PRIMARY KEY,
     res_nr_carro INT,
     res_posicao_grid INT,
@@ -75,10 +75,10 @@ CREATE TABLE app.resultados (
     res_voltas INT,
     res_tempo_prova VARCHAR(50),
     res_milissegundos BIGINT,
-    res_cor_id INT FOREIGN KEY REFERENCES app.corridas(cor_id),
-    res_pil_id INT FOREIGN KEY REFERENCES app.pilotos(pil_id),
-    res_equ_id INT FOREIGN KEY REFERENCES app.equipes(equ_id),
-    res_sta_id INT FOREIGN KEY REFERENCES app.status(sta_id)
+    res_cor_id INT FOREIGN KEY REFERENCES corridas(cor_id),
+    res_pil_id INT FOREIGN KEY REFERENCES pilotos(pil_id),
+    res_equ_id INT FOREIGN KEY REFERENCES equipes(equ_id),
+    res_sta_id INT FOREIGN KEY REFERENCES status(sta_id)
 );
 ```
 
@@ -90,14 +90,14 @@ CREATE TABLE app.resultados (
 Determina o piloto com maior pontuação acumulada na história para cada circuito do calendário recente:
 
 ```sql
-CREATE OR ALTER VIEW app.vw_ranking_historico_pistas_2024 AS
+CREATE OR ALTER VIEW vw_ranking_historico_pistas_2024 AS
 WITH 
     ano_recente AS (
-        SELECT MAX(cor_ano) AS ano_max FROM app.corridas
+        SELECT MAX(cor_ano) AS ano_max FROM corridas
     ),
     pistas_do_ano AS (
         SELECT DISTINCT cor_cir_id 
-        FROM app.corridas 
+        FROM corridas 
         WHERE cor_ano = (SELECT ano_max FROM ano_recente)
     ),
     estatisticas_gerais AS (
@@ -110,10 +110,10 @@ WITH
             SUM(CASE WHEN tr.res_posicao_final <= 3 THEN 1 ELSE 0 END) AS total_podios,
             COUNT(*) AS corridas_disputadas,
             RANK() OVER (PARTITION BY cir.cir_nome ORDER BY SUM(ISNULL(tr.res_pontos, 0)) DESC) AS ranking_na_pista
-        FROM app.resultados tr
-        JOIN app.corridas tc ON tr.res_cor_id = tc.cor_id
-        JOIN app.circuitos cir ON tc.cor_cir_id = cir.cir_id
-        JOIN app.pilotos p ON tr.res_pil_id = p.pil_id
+        FROM resultados tr
+        JOIN corridas tc ON tr.res_cor_id = tc.cor_id
+        JOIN circuitos cir ON tc.cor_cir_id = cir.cir_id
+        JOIN pilotos p ON tr.res_pil_id = p.pil_id
         WHERE tc.cor_cir_id IN (SELECT cor_cir_id FROM pistas_do_ano)
         GROUP BY cir.cir_nome, p.pil_id, p.pil_nome, p.pil_sobrenome, p.pil_nacionalidade
     )
@@ -141,29 +141,29 @@ Foram desenvolvidas **20+ medidas DAX avançadas** no Power BI Desktop para aná
 // 1. Nome do Campeão do Ano Selecionado
 Campeao = 
 CALCULATE(
-    MAX('mvw_ranking_pilotos_por_ano'[nome_completo_piloto]),
-    'mvw_ranking_pilotos_por_ano'[posicao_ranking] = 1
+    MAX('vw_ranking_pilotos_por_ano'[nome_completo_piloto]),
+    'vw_ranking_pilotos_por_ano'[posicao_ranking] = 1
 )
 
 // 2. Pontuação do Campeão
 Pontos Campeao = 
 CALCULATE(
-    MAX('mvw_ranking_pilotos_por_ano'[total_pontos]),
-    'mvw_ranking_pilotos_por_ano'[posicao_ranking] = 1
+    MAX('vw_ranking_pilotos_por_ano'[total_pontos]),
+    'vw_ranking_pilotos_por_ano'[posicao_ranking] = 1
 )
 
 // 3. Diferença de Pontos para o Líder
 Diferenca Para Lider = 
 VAR PontosLider = [Pontos Campeao]
-VAR PontosPiloto = SUM('mvw_ranking_pilotos_por_ano'[total_pontos])
+VAR PontosPiloto = SUM('vw_ranking_pilotos_por_ano'[total_pontos])
 RETURN
     PontosLider - PontosPiloto
 
 // 4. Taxa Média de Pódio (%)
 Taxa Media Podio = 
 DIVIDE(
-    SUM('mvw_ranking_pilotos_por_ano'[podios]),
-    SUM('mvw_ranking_pilotos_por_ano'[corridas_disputadas]),
+    SUM('vw_ranking_pilotos_por_ano'[podios]),
+    SUM('vw_ranking_pilotos_por_ano'[corridas_disputadas]),
     0
 ) * 100
 ```
@@ -206,12 +206,12 @@ projeto_f1_export/
 
 1. **Estruturar o Banco no SQL Server:**
    - Abra o **SQL Server Management Studio (SSMS)**.
-   - Execute o script `sql/02_sqlserver_dw_schema.sql` para criar o schema `app`, tabelas e views.
+   - Execute o script `sql/02_sqlserver_dw_schema.sql` para criar as tabelas e views no banco `F1_DW`.
 
 2. **Conectar o Power BI:**
    - Abra o Power BI Desktop.
    - Vá em `Obter Dados` -> `Banco de dados do SQL Server`.
-   - Conecte ao banco `F1_DW` e importe as views `app.vw_ranking_historico_pistas_2024` ou `app.vw_ranking_pilotos_por_ano`.
+   - Conecte ao banco `F1_DW` e importe as views `vw_ranking_historico_pistas_2024` ou `vw_ranking_pilotos_por_ano`.
    - Importe as medidas DAX disponíveis em `powerbi/POWERBI_RANKING_DAX.txt`.
 
 3. **Visualizar Dashboards Web:**
