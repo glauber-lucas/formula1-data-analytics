@@ -1,0 +1,107 @@
+// ============================================================
+// MEDIDAS DAX PARA POWER BI - Dashboard F1 Reis das Pistas
+// Cole estas medidas no Power BI após importar os dados
+// ============================================================
+
+// Medida 1: Total de Pistas
+Total Pistas = COUNTROWS('ranking_pistas')
+
+// Medida 2: Total de Vitórias
+Total Vitorias = SUM('ranking_pistas'[total_vitorias])
+
+// Medida 3: Total de Pódios
+Total Podios = SUM('ranking_pistas'[total_podios])
+
+// Medida 4: Maior Pontuação
+Maior Pontuacao = MAX('ranking_pistas'[total_pontos_historicos])
+
+// Medida 5: Pista com Mais Pontos (nome)
+Pista Top 1 = 
+CALCULATE(
+    MAX('ranking_pistas'[nome_pista]),
+    TOPN(1, ALL('ranking_pistas'), [total_pontos_historicos], DESC)
+)
+
+// Medida 6: Piloto Dominante (mais pistas)
+Piloto Dominante = 
+VAR PilotoCounts = 
+    ADDCOLUMNS(
+        VALUES('ranking_pistas'[rei_da_pista]),
+        "Count", COUNTROWS(FILTER('ranking_pistas', 'ranking_pistas'[rei_da_pista] = EARLIER('ranking_pistas'[rei_da_pista])))
+    )
+RETURN
+    MAXX(TOPN(1, PilotoCounts, [Count], DESC), 'ranking_pistas'[rei_da_pista])
+
+// Medida 7: Pistas Dominadas pelo Piloto Selecionado
+Pistas Dominadas = 
+CALCULATE(
+    COUNTROWS('ranking_pistas'),
+    ALLSELECTED('ranking_pistas')
+)
+
+// Medida 8: Taxa Média de Pódio
+Taxa Media Podio = 
+DIVIDE(
+    SUM('ranking_pistas'[total_podios]),
+    SUM('ranking_pistas'[corridas_disputadas]),
+    0
+) * 100
+
+// Medida 9: Média de Pontos por Pista
+Media Pontos = AVERAGE('ranking_pistas'[total_pontos_historicos])
+
+// Medida 10: Eficiência (Pontos por Corrida)
+Eficiencia = 
+DIVIDE(
+    SUM('ranking_pistas'[total_pontos_historicos]),
+    SUM('ranking_pistas'[corridas_disputadas]),
+    0
+)
+
+// ============================================================
+// COLUNAS CALCULADAS
+// ============================================================
+
+// Coluna 1: Bandeira do País (use em visualizações)
+Bandeira = 
+SWITCH(
+    'ranking_pistas'[nacionalidade_piloto],
+    "British", "🇬🇧",
+    "Dutch", "🇳🇱",
+    "German", "🇩🇪",
+    "Mexican", "🇲🇽",
+    "🏳️"
+)
+
+// Coluna 2: Taxa de Pódio Individual
+Taxa Podio % = 
+DIVIDE(
+    'ranking_pistas'[total_podios],
+    'ranking_pistas'[corridas_disputadas],
+    0
+) * 100
+
+// Coluna 3: Ranking por Pontos
+Ranking = 
+RANKX(
+    ALL('ranking_pistas'),
+    'ranking_pistas'[total_pontos_historicos],
+    ,
+    DESC,
+    DENSE
+)
+
+// ============================================================
+// CORES CONDICIONAIS (use em Formatação Condicional)
+// ============================================================
+
+Cor Piloto = 
+SWITCH(
+    'ranking_pistas'[rei_da_pista],
+    "Lewis Hamilton", "#00CED1",
+    "Max Verstappen", "#FF6B00",
+    "Sebastian Vettel", "#FF0000",
+    "Michael Schumacher", "#FFD700",
+    "Sergio Pérez", "#FF69B4",
+    "#808080"
+)

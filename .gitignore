@@ -1,0 +1,26 @@
+# Python & Virtual Environments
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Docker & PostgreSQL artifacts
+docker-compose.yml
+import_data.py
+import_from_csv.py
+init/
+imports/
+
+# Dumps & Raw SQL exports
+pronto.sql
+pronto1.sql
+pronto2.sql
+datasetssss/
+
+# Internal documentation & LLM reports
+README_CONTEXTO_LLM.md
+relatorio_consolidado_projetos.md
+
+# OS generated files
+.DS_Store
+Thumbs.db

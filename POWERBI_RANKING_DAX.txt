@@ -1,0 +1,235 @@
+// ============================================================
+// MEDIDAS DAX - Dashboard Ranking de Pilotos por Ano
+// Cole estas medidas no Power BI após importar os dados
+// ============================================================
+
+// ===== MEDIDAS BÁSICAS =====
+
+// Medida 1: Total de Pilotos
+Total Pilotos = COUNTROWS('mvw_ranking_pilotos_por_ano')
+
+// Medida 2: Total de Pontos
+Total Pontos = SUM('mvw_ranking_pilotos_por_ano'[total_pontos])
+
+// Medida 3: Total de Vitórias
+Total Vitorias = SUM('mvw_ranking_pilotos_por_ano'[vitorias])
+
+// Medida 4: Total de Pódios
+Total Podios = SUM('mvw_ranking_pilotos_por_ano'[podios])
+
+// ===== MEDIDAS DO CAMPEÃO =====
+
+// Medida 5: Nome do Campeão
+Campeao = 
+CALCULATE(
+    MAX('mvw_ranking_pilotos_por_ano'[nome_completo_piloto]),
+    'mvw_ranking_pilotos_por_ano'[posicao_ranking] = 1
+)
+
+// Medida 6: Pontos do Campeão
+Pontos Campeao = 
+CALCULATE(
+    MAX('mvw_ranking_pilotos_por_ano'[total_pontos]),
+    'mvw_ranking_pilotos_por_ano'[posicao_ranking] = 1
+)
+
+// Medida 7: Vitórias do Campeão
+Vitorias Campeao = 
+CALCULATE(
+    MAX('mvw_ranking_pilotos_por_ano'[vitorias]),
+    'mvw_ranking_pilotos_por_ano'[posicao_ranking] = 1
+)
+
+// ===== MEDIDAS COMPARATIVAS =====
+
+// Medida 8: Diferença para o Líder
+Diferenca Para Lider = 
+VAR PontosLider = [Pontos Campeao]
+VAR PontosPiloto = SUM('mvw_ranking_pilotos_por_ano'[total_pontos])
+RETURN
+    PontosLider - PontosPiloto
+
+// Medida 9: % de Pontos do Líder
+Percentual Lider = 
+DIVIDE(
+    SUM('mvw_ranking_pilotos_por_ano'[total_pontos]),
+    [Pontos Campeao],
+    0
+) * 100
+
+// ===== MEDIDAS DE PERFORMANCE =====
+
+// Medida 10: Taxa Média de Pódio
+Taxa Media Podio = 
+DIVIDE(
+    SUM('mvw_ranking_pilotos_por_ano'[podios]),
+    SUM('mvw_ranking_pilotos_por_ano'[corridas_disputadas]),
+    0
+) * 100
+
+// Medida 11: Taxa de Vitórias
+Taxa Vitorias = 
+DIVIDE(
+    SUM('mvw_ranking_pilotos_por_ano'[vitorias]),
+    SUM('mvw_ranking_pilotos_por_ano'[corridas_disputadas]),
+    0
+) * 100
+
+// Medida 12: Pontos por Corrida
+Pontos Por Corrida = 
+DIVIDE(
+    SUM('mvw_ranking_pilotos_por_ano'[total_pontos]),
+    SUM('mvw_ranking_pilotos_por_ano'[corridas_disputadas]),
+    0
+)
+
+// Medida 13: Taxa Top 10
+Taxa Top10 = 
+DIVIDE(
+    SUM('mvw_ranking_pilotos_por_ano'[top10]),
+    SUM('mvw_ranking_pilotos_por_ano'[corridas_disputadas]),
+    0
+) * 100
+
+// ===== MEDIDAS DE RANKING =====
+
+// Medida 14: Posição no Ranking
+Posicao Ranking = 
+SELECTEDVALUE('mvw_ranking_pilotos_por_ano'[posicao_ranking])
+
+// Medida 15: É Campeão? (Sim/Não)
+E Campeao = 
+IF(
+    SELECTEDVALUE('mvw_ranking_pilotos_por_ano'[posicao_ranking]) = 1,
+    "🏆 Campeão",
+    "Não"
+)
+
+// Medida 16: Classificação de Desempenho
+Classificacao = 
+VAR Rank = SELECTEDVALUE('mvw_ranking_pilotos_por_ano'[posicao_ranking])
+RETURN
+    SWITCH(
+        TRUE(),
+        Rank = 1, "🥇 Campeão",
+        Rank <= 3, "🥈 Pódio",
+        Rank <= 5, "⭐ Top 5",
+        Rank <= 10, "✅ Top 10",
+        "Outros"
+    )
+
+// ===== MEDIDAS DE COMPARAÇÃO TEMPORAL =====
+
+// Medida 17: Pontos Ano Anterior
+Pontos Ano Anterior = 
+CALCULATE(
+    SUM('mvw_ranking_pilotos_por_ano'[total_pontos]),
+    DATEADD('mvw_ranking_pilotos_por_ano'[ano], -1, YEAR)
+)
+
+// Medida 18: Crescimento de Pontos (vs ano anterior)
+Crescimento Pontos = 
+VAR PontosAtual = SUM('mvw_ranking_pilotos_por_ano'[total_pontos])
+VAR PontosAnterior = [Pontos Ano Anterior]
+RETURN
+    IF(
+        ISBLANK(PontosAnterior),
+        BLANK(),
+        PontosAtual - PontosAnterior
+    )
+
+// Medida 19: % Crescimento
+Percentual Crescimento = 
+DIVIDE([Crescimento Pontos], [Pontos Ano Anterior], 0) * 100
+
+// ===== MEDIDAS ESTATÍSTICAS =====
+
+// Medida 20: Média de Pontos do Grid
+Media Pontos Grid = AVERAGE('mvw_ranking_pilotos_por_ano'[total_pontos])
+
+// Medida 21: Desvio Padrão de Pontos
+Desvio Padrao Pontos = STDEV.P('mvw_ranking_pilotos_por_ano'[total_pontos])
+
+// Medida 22: Piloto Mais Regular (menor desvio de posição)
+Media Posicao = AVERAGE('mvw_ranking_pilotos_por_ano'[media_posicao])
+
+// ============================================================
+// COLUNAS CALCULADAS
+// ============================================================
+
+// Coluna 1: Bandeira do País
+Bandeira = 
+SWITCH(
+    'mvw_ranking_pilotos_por_ano'[nacionalidade],
+    "British", "🇬🇧",
+    "Dutch", "🇳🇱",
+    "German", "🇩🇪",
+    "Mexican", "🇲🇽",
+    "Spanish", "🇪🇸",
+    "Finnish", "🇫🇮",
+    "Australian", "🇦🇺",
+    "Monegasque", "🇲🇨",
+    "French", "🇫🇷",
+    "Canadian", "🇨🇦",
+    "Thai", "🇹🇭",
+    "🏳️"
+)
+
+// Coluna 2: Nome com Bandeira
+Nome Com Bandeira = 
+[Bandeira] & " " & 'mvw_ranking_pilotos_por_ano'[nome_completo_piloto]
+
+// Coluna 3: Grupo de Posição
+Grupo Posicao = 
+SWITCH(
+    TRUE(),
+    'mvw_ranking_pilotos_por_ano'[posicao_ranking] = 1, "Campeão",
+    'mvw_ranking_pilotos_por_ano'[posicao_ranking] <= 3, "Pódio",
+    'mvw_ranking_pilotos_por_ano'[posicao_ranking] <= 10, "Top 10",
+    "Demais"
+)
+
+// Coluna 4: Era F1
+Era F1 = 
+SWITCH(
+    TRUE(),
+    'mvw_ranking_pilotos_por_ano'[ano] < 1980, "Clássica (1950-1979)",
+    'mvw_ranking_pilotos_por_ano'[ano] < 2000, "Moderna (1980-1999)",
+    'mvw_ranking_pilotos_por_ano'[ano] < 2014, "Híbrida (2000-2013)",
+    "Turbo Híbrida (2014+)"
+)
+
+// Coluna 5: Eficiência de Pódio
+Eficiencia Podio = 
+DIVIDE(
+    'mvw_ranking_pilotos_por_ano'[podios],
+    'mvw_ranking_pilotos_por_ano'[corridas_disputadas],
+    0
+)
+
+// ============================================================
+// FORMATAÇÃO CONDICIONAL (use em visuais de tabela)
+// ============================================================
+
+// Cor por Posição
+Cor Posicao = 
+SWITCH(
+    'mvw_ranking_pilotos_por_ano'[posicao_ranking],
+    1, "#FFD700",  // Ouro
+    2, "#C0C0C0",  // Prata
+    3, "#CD7F32",  // Bronze
+    "#1A1A25"      // Padrão
+)
+
+// Cor por Taxa de Pódio (escala de calor)
+Cor Taxa Podio = 
+VAR Taxa = 'mvw_ranking_pilotos_por_ano'[taxa_podio]
+RETURN
+    SWITCH(
+        TRUE(),
+        Taxa >= 70, "#00FF00",  // Verde escuro
+        Taxa >= 50, "#90EE90",  // Verde claro
+        Taxa >= 30, "#FFD700",  // Amarelo
+        Taxa >= 10, "#FFA500",  // Laranja
+        "#FF0000"               // Vermelho
+    )
